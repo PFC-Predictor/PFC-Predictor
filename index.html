@@ -1186,10 +1186,10 @@ async function createAnonymousSession() {
   return data.user;
 }
 
-async function refreshSessionIfNeeded() {
+async function refreshSessionIfNeeded(force = false) {
   const session = getSession();
   if (!session || !session.refresh_token) return null;
-  if (sessionIsValid(session)) return session;
+  if (!force && sessionIsValid(session)) return session;
   const res = await fetch(`${AUTH_URL}/token?grant_type=refresh_token`, {
     method: "POST",
     headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
@@ -1205,6 +1205,20 @@ async function refreshSessionIfNeeded() {
   saveSession(refreshed);
   return refreshed;
 }
+
+/* The access token only lasts about an hour and used to be refreshed only when
+   the app was opened from cold. A PWA left open in the background could then
+   try to save with an expired token ("JWT expired"), and retrying with the
+   same token could never succeed. So: top the token up whenever the app comes
+   back to the foreground (if it has under 5 minutes left), and savePrediction
+   refreshes before sending and once more if the server still says it's expired. */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  const session = getSession();
+  if (session && session.refresh_token && session.expires_at - Date.now() / 1000 < 300) {
+    refreshSessionIfNeeded(true).catch(() => {});
+  }
+});
 
 async function fetchMyPlayerRow() {
   const session = getSession();
@@ -3128,7 +3142,7 @@ async function fetchResultsForFixtures(fixtureIds) {
    ============================================================ */
 async function savePrediction({ fixture_id, home_score, away_score, first_scorer }) {
   const url = `${REST_URL}/predictions?on_conflict=${SCHEMA.predictions.conflictTarget}`;
-  const res = await fetch(url, {
+  const post = () => fetch(url, {
     method: "POST",
     headers: {
       apikey: SUPABASE_ANON_KEY,
@@ -3138,8 +3152,17 @@ async function savePrediction({ fixture_id, home_score, away_score, first_scorer
     },
     body: JSON.stringify([{ player_id: currentPlayer.id, fixture_id, home_score, away_score, first_scorer: first_scorer || null, updated_at: new Date().toISOString() }])
   });
+  await refreshSessionIfNeeded().catch(() => {});
+  let res = await post();
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
+    let body = await res.json().catch(() => ({}));
+    if (/jwt expired/i.test(body.message || "")) {
+      // Local clock said the token was fine but the server disagrees: force a refresh and retry once.
+      await refreshSessionIfNeeded(true).catch(() => {});
+      res = await post();
+      if (res.ok) return res.json();
+      body = await res.json().catch(() => ({}));
+    }
     throw new Error(body.message || "Could not save prediction.");
   }
   return res.json();
