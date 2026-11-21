@@ -2253,8 +2253,8 @@ function renderPicksHistoryFor(playerId, playerById, predictions, resultByFixtur
           ${badge}
         </div>
         <div style="color:var(--grey); margin-top:2px;">
-          Predicted ${r.pred.home_score}-${r.pred.away_score}${r.result ? ` · Result ${r.result.home_score}-${r.result.away_score} · ⚽ ${resultScorerLabel(r.result)}` : ""}
-          ${r.pred.first_scorer ? `<span class="pl-sub">⚽ ${r.pred.first_scorer}</span>` : ""}
+          <div>Predicted ${r.pred.home_score}-${r.pred.away_score} · ⚽ ${r.pred.first_scorer || "No Pompey goalscorer"}</div>
+          ${r.result ? `<div>Result ${r.result.home_score}-${r.result.away_score} · ⚽ ${resultScorerLabel(r.result)}</div>` : ""}
         </div>
       </div>`;
     }).join("")}`;
@@ -4108,10 +4108,13 @@ async function renderAdminPaymentDashboard() {
   const slot = document.getElementById("admin-slot");
   slot.innerHTML = `<div class="placeholder-note">Loading payment dashboard…</div>`;
 
-  const [players, settings, allPredictions, allMessages, allPaymentLog, allFixtures] = await Promise.all([fetchAllPlayersAdmin(), fetchLeagueSettings(), sbFetchAll("predictions?select=player_id,fixture_id,created_at"), sbFetchAll("messages?select=player_id"), sbFetchAll("payment_log?select=player_id,added_by"), sbFetchAll("fixtures?select=id,home_team,away_team")]);
+  const [players, settings, allPredictions, allResultsForPoints, allMessages, allPaymentLog, allFixtures] = await Promise.all([fetchAllPlayersAdmin(), fetchLeagueSettings(), sbFetchAll("predictions?select=player_id,fixture_id,created_at,home_score,away_score,first_scorer"), sbFetchAll("results?select=*"), sbFetchAll("messages?select=player_id"), sbFetchAll("payment_log?select=player_id,added_by"), sbFetchAll("fixtures?select=id,home_team,away_team")]);
   const predictionCountByPlayer = new Map();
   allPredictions.forEach(p => predictionCountByPlayer.set(p.player_id, (predictionCountByPlayer.get(p.player_id) || 0) + 1));
   const fixtureById = new Map(allFixtures.map(f => [f.id, f]));
+  // Points for every player in this list, hidden ones included, so the admin
+  // can still see where someone stands after they've been hidden.
+  const pointsByPlayer = new Map(computeStandingsFor(players, allPredictions, new Map(allResultsForPoints.map(r => [r.fixture_id, r]))).map(r => [r.player.id, r.total]));
   const lastPredictionByPlayer = new Map();
   allPredictions.forEach(p => {
     const existing = lastPredictionByPlayer.get(p.player_id);
@@ -4259,10 +4262,11 @@ async function renderAdminPaymentDashboard() {
             <div class="pmeta">${p.phone_number || "no mobile on file"} · joined ${new Date(p.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</div>
             <div class="pmeta">${(() => {
               const last = lastPredictionByPlayer.get(p.id);
-              if (!last) return "No predictions yet";
+              const pts = pointsByPlayer.get(p.id) ?? 0;
+              if (!last) return `No predictions yet · ${pts} pts`;
               const f = fixtureById.get(last.fixture_id);
               const when = new Date(last.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-              return `Last predicted ${f ? `${f.home_team} v ${f.away_team}` : "a fixture"} · ${when}`;
+              return `Last predicted ${f ? `${f.home_team} v ${f.away_team}` : "a fixture"} · ${when} · <strong>${pts} pts</strong>`;
             })()}</div>
           </div>
           <div class="pactions">
@@ -5313,8 +5317,8 @@ async function openPlayerCard(playerId, playerName, isPaid) {
           ${badge}
         </div>
         <div style="color:var(--grey); margin-top:2px;">
-          Predicted ${r.pred.home_score}-${r.pred.away_score}${r.result ? ` · Result ${r.result.home_score}-${r.result.away_score} · ⚽ ${resultScorerLabel(r.result)}` : ""}
-          ${r.pred.first_scorer ? `<span class="pl-sub">⚽ ${r.pred.first_scorer}</span>` : ""}
+          <div>Predicted ${r.pred.home_score}-${r.pred.away_score} · ⚽ ${r.pred.first_scorer || "No Pompey goalscorer"}</div>
+          ${r.result ? `<div>Result ${r.result.home_score}-${r.result.away_score} · ⚽ ${resultScorerLabel(r.result)}</div>` : ""}
         </div>
       </div>`;
     }).join("")}`;
@@ -5353,7 +5357,10 @@ async function openAdminPlayerDetail(playerId, playerRow) {
       ${row("Missed in a row", playerRow ? missStreakLabel(missStreakFor(playerRow, allFixtures, new Set(myPredictions.map(p => p.fixture_id)))) : "—")}
       ${row("PIN set", playerRow?.pin_hash ? "✅ Yes" : "⚠️ No — won't show the reclaim popup until they set one")}
       ${row("Notifications", pushSubs.length > 0 ? `✅ Enabled (${pushSubs.length} device${pushSubs.length === 1 ? "" : "s"})` : "Not enabled")}
-      ${row("League standing", mine ? `${mine.rank} of ${standings.length} — ${mine.total} pts (${mine.exact} exact, ${mine.correct} correct, ${mine.scorer} scorer)` : "Not currently in the league table")}
+      ${row("League standing", mine ? `${mine.rank} of ${standings.length} — ${mine.total} pts (${mine.exact} exact, ${mine.correct} correct, ${mine.scorer} scorer)` : (() => {
+        const own = playerRow ? computeStandingsFor([playerRow], allPredictions, resultByFixture)[0] : null;
+        return own ? `Not in the league table (hidden) — ${own.total} pts (${own.exact} exact, ${own.correct} correct, ${own.scorer} scorer)` : "Not currently in the league table";
+      })())}
       ${row("Payment", playerRow?.payment_verified ? "✅ Paid" : (playerRow?.pool_exempt ? "Exempt from pool" : "⚠️ Not yet verified"))}
       ${row("Account status", [
         playerRow?.is_admin ? "Admin" : null,
