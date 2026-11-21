@@ -264,6 +264,13 @@
     font-family:'Barlow', Impact, sans-serif; font-size:22px; color:var(--gold); letter-spacing:1px;
   }
 
+  .hero-card.live{border:1px solid var(--gold);}
+  .hero-card.live .eyebrow{color:#ff8a8a; font-weight:700;}
+  .hero-card.live .live-cta{margin-top:10px; display:inline-block; background:var(--gold); color:var(--navy); font-weight:700; font-size:13px; padding:8px 16px; border-radius:999px;}
+  .hero-card .next-line{margin-top:10px; font-size:12px; color:rgba(255,255,255,0.7);}
+  .live-picks-card{border:2px solid var(--gold); margin-bottom:12px;}
+  .live-picks-card .lp-eyebrow{font-size:11px; font-weight:700; letter-spacing:1px; color:var(--red-text, #b42318); text-transform:uppercase;}
+
   /* ---------- personal stats pills ---------- */
   .stats-pills{display:flex; gap:8px; margin-bottom:12px;}
   .stats-pill{
@@ -701,6 +708,7 @@
     </section>
 
     <section id="view-picks" class="view">
+      <div id="live-picks-slot"></div>
       <div id="verdict-slot"></div>
       <div id="awards-slot"></div>
       <p style="font-size:12px; color:var(--grey); text-align:center; margin:-6px 0 12px;">🔒 Picks only appear here once a match has kicked off — nobody can see your prediction before then.</p>
@@ -2045,6 +2053,7 @@ async function renderPicksOverlay() {
     ${players.map(p => `<option value="${p.id}">${p.display_name}</option>`).join("")}`;
 
   renderAwardsPanel(players, predictions, resultByFixture, fixtures);
+  renderLivePicksCard(players, predictions, resultByFixture, fixtures);
 
   filterSelect.onchange = (e) => {
     if (e.target.value) renderPicksHistoryFor(e.target.value, playerById, predictions, resultByFixture, fixtures);
@@ -2052,6 +2061,35 @@ async function renderPicksOverlay() {
   };
 
   renderPicksGrid(players, predictions, resultByFixture, fixtures);
+}
+
+function renderLivePicksCard(players, predictions, resultByFixture, fixtures) {
+  const slot = document.getElementById("live-picks-slot");
+  if (!slot) return;
+  const live = findLiveFixture(fixtures, new Set(resultByFixture.keys()));
+  if (!live) { slot.innerHTML = ""; return; }
+  const preds = predictions.filter(p => p.fixture_id === live.id && p.home_score != null);
+  const byScore = new Map();
+  players.forEach(pl => {
+    const pred = preds.find(p => p.player_id === pl.id);
+    if (!pred) return;
+    const key = `${pred.home_score}-${pred.away_score}`;
+    if (!byScore.has(key)) byScore.set(key, []);
+    byScore.get(key).push({ pl, pred });
+  });
+  const groups = [...byScore.entries()].sort((a, b) => b[1].length - a[1].length);
+  slot.innerHTML = `
+    <div class="card live-picks-card">
+      <div class="lp-eyebrow">● Live now · ${sinceKickoffText(live.kickoff)}</div>
+      <div style="font-weight:700; font-size:16px; margin:2px 0 8px;">${live.home_team} v ${live.away_team} <span style="font-weight:400; color:var(--grey); font-size:12px;">(${preds.length} pick${preds.length === 1 ? "" : "s"})</span></div>
+      ${groups.length === 0 ? `<div class="placeholder-note">Nobody made a prediction for this one.</div>` : groups.map(([scoreKey, entries]) => `
+        <div class="pick-score-group">
+          <div class="pick-score-label">${scoreKey} <span class="pick-score-count">(${entries.length})</span></div>
+          ${entries.map(({ pl, pred }) => `<div class="pick-line">
+            <span class="pl-name">${pl.display_name}${pred.first_scorer ? `<span class="pl-sub">⚽ ${pred.first_scorer}</span>` : ""}</span>
+          </div>`).join("")}
+        </div>`).join("")}
+    </div>`;
 }
 
 function renderAwardsPanel(players, predictions, resultByFixture, fixtures) {
@@ -3217,10 +3255,12 @@ function monthLabelFor(monthKey) {
 
 async function initFixturesView() {
   clearCountdownTimers();
-  const [next, allFixtures] = await Promise.all([
+  const [next, allFixtures, resultRows] = await Promise.all([
     fetchNextFixture(),
-    sbFetchAll("fixtures?select=*&order=kickoff.asc")
+    sbFetchAll("fixtures?select=*&order=kickoff.asc"),
+    sbFetchAll("results?select=fixture_id").catch(() => [])
   ]);
+  const liveFixture = findLiveFixture(allFixtures, new Set(resultRows.map(r => r.fixture_id)));
 
   const myPreds = await sbFetchAll(`predictions?player_id=eq.${currentPlayer.id}&select=*`);
   const predictedFixtureIds = new Set(myPreds.map(p => p.fixture_id));
@@ -3244,7 +3284,7 @@ async function initFixturesView() {
   currentMonthKey = availableMonths.includes(preferredMonth) ? preferredMonth : (availableMonths[0] || null);
 
   await Promise.all([
-    renderHeroCard(next),
+    renderHeroCard(next, liveFixture),
     renderStatsPills(),
     renderMonth(currentMonthKey, allFixtures),
     renderReminderBanner(allFixtures, myPreds),
@@ -3275,7 +3315,51 @@ function countdownText(iso) {
   return `KICKS OFF IN ${mins} MIN${mins === 1 ? "" : "S"}`;
 }
 
-async function renderHeroCard(next) {
+/* A match is "live" from kick-off until its result is entered, but never for
+   more than 3 hours, so a result that hasn't been entered yet can't leave a
+   finished match pretending to be live (and hiding Next Up) forever. There is
+   no live score feed in this app, results only arrive at full-time, so "live"
+   here means "kicked off and not finished", nothing more. */
+const LIVE_WINDOW_MS = 3 * 3600 * 1000;
+function findLiveFixture(fixtures, resultFixtureIds) {
+  const now = Date.now();
+  return fixtures
+    .filter(f => {
+      const k = new Date(f.kickoff).getTime();
+      return k <= now && now - k < LIVE_WINDOW_MS && !resultFixtureIds.has(f.id);
+    })
+    .sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff))[0] || null;
+}
+function sinceKickoffText(iso) {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return "Just kicked off";
+  if (mins < 60) return `Kicked off ${mins} min${mins === 1 ? "" : "s"} ago`;
+  return `Kicked off ${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+}
+
+async function renderHeroCard(next, live) {
+  const slot = document.getElementById("hero-card-slot");
+  if (live) {
+    const nextLine = next ? `<div class="next-line">Next up: ${next.home_team} v ${next.away_team}, ${fmtKickoff(next.kickoff)}</div>` : "";
+    slot.innerHTML = `
+      <div class="hero-card live" id="hero-card" style="cursor:pointer;">
+        <div class="eyebrow">● Live now</div>
+        <div class="match display">${live.home_team.toUpperCase()} v ${live.away_team.toUpperCase()}</div>
+        <div class="kickoff" id="hero-live-since">${sinceKickoffText(live.kickoff)}</div>
+        <span class="live-cta">See what everyone picked →</span>
+        ${nextLine}
+      </div>`;
+    const sinceEl = document.getElementById("hero-live-since");
+    countdownTimers.push(setInterval(() => { if (sinceEl) sinceEl.textContent = sinceKickoffText(live.kickoff); }, 30000));
+    document.getElementById("hero-card").addEventListener("click", () => {
+      document.querySelector('nav.floating-nav .tab[data-view="picks"]')?.click();
+    });
+    return;
+  }
+  return renderNextUpHero(next);
+}
+
+async function renderNextUpHero(next) {
   const slot = document.getElementById("hero-card-slot");
   if (!next) { slot.innerHTML = ""; return; }
   slot.innerHTML = `
