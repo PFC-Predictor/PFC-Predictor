@@ -1859,6 +1859,10 @@ function requestNameChangeLink(adminPhoneNumber, currentName) {
    Quiet and may be hidden. Purely informational, and stays silent if
    anything fails to load. */
 function missStreakFor(player, fixtures, predictedFixtureIds, now = Date.now()) {
+  // Back in the game: a prediction already saved for a fixture that hasn't
+  // kicked off yet resets the run straight away, rather than waiting for
+  // that match to be played.
+  if (fixtures.some(f => new Date(f.kickoff).getTime() > now && predictedFixtureIds.has(f.id))) return 0;
   const joinedAt = new Date(player.created_at).getTime();
   const past = fixtures.filter(f => new Date(f.kickoff).getTime() <= now)
     .sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff));
@@ -2684,9 +2688,12 @@ async function renderAdminInactivityPanel() {
     .sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff));
   const predictedSet = new Set(allPredictions.map(p => `${p.player_id}:${p.fixture_id}`));
 
+  const upcomingFixtures = fixtures.filter(f => new Date(f.kickoff).getTime() > now);
   const quiet = players
     .map(p => {
       const joinedAt = new Date(p.created_at).getTime();
+      // Already predicted something that hasn't kicked off: not on any list.
+      if (upcomingFixtures.some(f => predictedSet.has(`${p.id}:${f.id}`))) return { player: p, streak: 0 };
       let streak = 0;
       for (const f of pastFixturesDesc) {
         if (new Date(f.kickoff).getTime() < joinedAt) break;
