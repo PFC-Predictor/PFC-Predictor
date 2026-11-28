@@ -4130,37 +4130,13 @@ function fixtureNudgeLink(phoneNumber, displayName, homeTeam, awayTeam, kickoff,
   const intl = digits.startsWith("0") ? `44${digits.slice(1)}` : digits;
   const firstName = displayName.replace(/⚠️/g, "").trim().split(" ")[0];
   // Always UK time in the message, whichever timezone the admin is sending it from
-  const when = new Date(kickoff).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  const adminFirst = (currentPlayer && currentPlayer.display_name ? currentPlayer.display_name.split(" ")[0] : "");
-  const match = `${homeTeam} v ${awayTeam}`;
-
-  // Only mention the league position when it is a positive thing to say:
-  // someone on 0 points hearing they are 60th is more likely to put them off.
-  let hook = "";
-  if (info && info.hasResults && info.rank && info.total > 0) {
-    if (info.rank === 1) hook = `You're top of the league on ${info.total} pts, so don't let it slip.`;
-    else if (info.gapAbove > 0 && info.gapAbove <= 6) hook = `You're ${nudgeOrdinal(info.rank)} on ${info.total} pts, only ${info.gapAbove} off ${nudgeOrdinal(info.rank - 1)}.`;
-    else hook = `You're ${nudgeOrdinal(info.rank)} on ${info.total} pts.`;
-  }
-
-  // A few openers so a player nudged several times doesn't get the identical
-  // message each time. Picked from the name and kick-off day, so it is stable
-  // for any one player and fixture rather than random on every tap.
-  const day = new Date(kickoff).getUTCDate();
-  const h = hook ? hook + " " : "";
-  const openers = [
-    `Hi ${firstName}, ${adminFirst ? adminFirst + " from" : "it's"} Pompey Predictor here. ${h}I can't see your pick for ${match} (${when}) yet.`,
-    `Hey ${firstName}, quick one from Pompey Predictor. ${h}Still waiting on your prediction for ${match}, ${when}.`,
-    `${firstName}, you're missing a pick for ${match} (${when}). ${h}It'd be a shame to leave points on the table.`
-  ];
-  const opener = openers[(firstName.length + day) % openers.length];
-
-  const left = info ? info.monthMissing : 0;
-  const ask = left > 1
-    ? `You've got ${left} games still to pick this month. Do them all in one go and you can forget about it until next month.`
-    : `Takes 30 seconds, and if you do the whole month in one go you can forget about it.`;
-  const notifyLine = hasNotifications ? "" : "\n\nTip: switch on notifications in your Profile and the app will remind you itself, so I don't have to chase you :)";
-  const message = `${opener}\n\n${ask}${notifyLine}`;
+  const k = new Date(kickoff);
+  const day = k.toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  const time = k.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hour12: false });
+  // info (optional) is { rank, total, hasResults } from the admin screen. If
+  // there are no results yet there is no meaningful position, so it's left out.
+  const position = info && info.hasResults && info.rank ? ` You're in ${nudgeOrdinal(info.rank)} position on ${info.total} pt${info.total === 1 ? "" : "s"}.` : "";
+  const message = `Hi ${firstName}, Pompey Predictor here.${position} I can't see your pick for ${homeTeam} v ${awayTeam} (${day} at ${time}) yet.`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }
 
