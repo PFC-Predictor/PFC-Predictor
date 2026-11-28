@@ -1222,6 +1222,7 @@ async function refreshSessionIfNeeded(force = false) {
    refreshes before sending and once more if the server still says it's expired. */
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  refreshAppBadge();
   const session = getSession();
   if (session && session.refresh_token && session.expires_at - Date.now() / 1000 < 300) {
     refreshSessionIfNeeded(true).catch(() => {});
@@ -3205,12 +3206,37 @@ async function savePrediction({ fixture_id, home_score, away_score, first_scorer
       // Local clock said the token was fine but the server disagrees: force a refresh and retry once.
       await refreshSessionIfNeeded(true).catch(() => {});
       res = await post();
-      if (res.ok) return res.json();
+      if (res.ok) { refreshAppBadge(); return res.json(); }
       body = await res.json().catch(() => ({}));
     }
     throw new Error(body.message || "Could not save prediction.");
   }
+  refreshAppBadge();
   return res.json();
+}
+
+/* Red number on the app icon: how many upcoming fixtures this player has not
+   predicted yet. Only works for the installed Home Screen app and only once
+   notifications are allowed (iOS ties badges to that permission), so every
+   step fails quietly. Non-playing admin and hidden accounts never get one. */
+async function refreshAppBadge() {
+  try {
+    if (!currentPlayer || !("setAppBadge" in navigator)) return;
+    const skip = (currentPlayer.is_admin && currentPlayer.pool_exempt) || currentPlayer.is_participant === false;
+    const allowed = typeof Notification !== "undefined" && Notification.permission === "granted";
+    if (skip || !allowed) { await navigator.clearAppBadge().catch(() => {}); return; }
+    const nowIso = new Date().toISOString();
+    const [upcoming, mine] = await Promise.all([
+      sbFetchAll(`fixtures?select=id&kickoff=gt.${nowIso}&order=kickoff.asc`),
+      sbFetchAll(`predictions?player_id=eq.${currentPlayer.id}&select=fixture_id`)
+    ]);
+    // Only the next fixture matters: a 1 means it still needs a prediction,
+    // no badge means it is done (or there is nothing upcoming).
+    const next = upcoming[0];
+    const outstanding = next && !mine.some(p => p.fixture_id === next.id) ? 1 : 0;
+    if (outstanding > 0) await navigator.setAppBadge(outstanding);
+    else await navigator.clearAppBadge();
+  } catch (e) { /* non-critical */ }
 }
 
 /* Zero-score backfill for kicked-off, unpredicted matches — same upsert
@@ -3291,6 +3317,7 @@ async function initFixturesView() {
     renderDuplicateWarningBanner(),
     renderAwardStatusCard()
   ]);
+  refreshAppBadge();
 }
 
 function fmtKickoff(iso) {
@@ -4073,8 +4100,19 @@ function fixtureNudgeLink(phoneNumber, displayName, homeTeam, awayTeam, kickoff,
   const firstName = displayName.split(" ")[0];
   // Always UK time in the message, whichever timezone the admin is sending it from
   const when = new Date(kickoff).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  const notifyLine = hasNotifications ? "" : " Turn on notifications in Profile and you'll get reminded automatically next time.";
-  const message = `Hi ${firstName}, don't forget to predict ${homeTeam} v ${awayTeam}, ${when}. Easiest thing is to do all of this month's fixtures in one go, then you can forget about it and I won't need to nudge you.${notifyLine}`;
+  const adminFirst = (currentPlayer && currentPlayer.display_name ? currentPlayer.display_name.split(" ")[0] : "");
+  const notifyLine = hasNotifications ? "" : "\n\nTip: switch on notifications in your Profile and the app will remind you itself, so I don't have to chase you :)";
+  // A few openers so a player nudged several times doesn't get the identical
+  // message each time. Picked from the name and kick-off day, so it is stable
+  // for any one player and fixture rather than random on every tap.
+  const day = new Date(kickoff).getUTCDate();
+  const openers = [
+    `Hi ${firstName}, ${adminFirst ? adminFirst + " from" : "it's"} Pompey Predictor here. I can't see your pick for ${homeTeam} v ${awayTeam} (${when}) yet.`,
+    `Hey ${firstName}, quick one from Pompey Predictor. Still waiting on your prediction for ${homeTeam} v ${awayTeam}, ${when}.`,
+    `${firstName}, you're missing a pick for ${homeTeam} v ${awayTeam} (${when}) and it'd be a shame to leave points on the table.`
+  ];
+  const opener = openers[(firstName.length + day) % openers.length];
+  const message = `${opener}\n\nTakes 30 seconds. If you do all of this month's fixtures in one go you can forget about it until next month.${notifyLine}`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }
 
