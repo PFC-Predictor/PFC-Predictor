@@ -2639,6 +2639,27 @@ async function renderAdminMissingPanel() {
 
   const preds = await sbFetchAll(`predictions?fixture_id=in.(${upcoming.map(f => f.id).join(",")})&select=*`);
 
+  // Extra context for the WhatsApp wording only: league position and how many
+  // of this month's remaining games each player has still to pick.
+  const [allPredsForNudge, allResultsForNudge] = await Promise.all([
+    sbFetchAll("predictions?select=player_id,fixture_id,home_score,away_score,first_scorer").catch(() => []),
+    sbFetchAll("results?select=*").catch(() => [])
+  ]);
+  const nudgeRanked = denseRank(computeStandingsFor(players, allPredsForNudge, new Map(allResultsForNudge.map(r => [r.fixture_id, r]))));
+  const nudgeDone = new Map();
+  allPredsForNudge.forEach(p => {
+    if (!nudgeDone.has(p.player_id)) nudgeDone.set(p.player_id, new Set());
+    nudgeDone.get(p.player_id).add(p.fixture_id);
+  });
+  const nudgeInfoFor = (playerId, f) => {
+    const row = nudgeRanked.find(r => r.player.id === playerId);
+    const done = nudgeDone.get(playerId) || new Set();
+    const mk = monthKeyFor(f.kickoff);
+    const monthMissing = fixtures.filter(x => new Date(x.kickoff).getTime() > now && monthKeyFor(x.kickoff) === mk && !done.has(x.id)).length;
+    const above = row && row.rank > 1 ? nudgeRanked[row.rank - 2] : null;
+    return { rank: row ? row.rank : null, total: row ? row.total : 0, gapAbove: above ? above.total - row.total : 0, monthMissing, hasResults: allResultsForNudge.length > 0 };
+  };
+
   slot.innerHTML = `
     <div class="card collapsible ${missingPanelCollapsed ? 'collapsed' : ''}" style="padding:0;">
       <div class="collapsible-header" id="missing-toggle">
@@ -2669,7 +2690,7 @@ async function renderAdminMissingPanel() {
               <div class="player-row" style="padding:6px 0;">
                 <div class="pinfo"><div class="pname" style="font-size:13px;">${m.display_name}${notifyingPlayerIds.has(m.id) ? ' <span title="Already gets push notifications">🔔</span>' : ''}</div></div>
                 ${m.phone_number
-                  ? `<a href="${fixtureNudgeLink(m.phone_number, m.display_name, f.home_team, f.away_team, f.kickoff, notifyingPlayerIds.has(m.id))}" target="_blank" rel="noopener" class="btn-verify" style="background:#25D366; color:var(--white); text-decoration:none; display:inline-block;">WhatsApp</a>`
+                  ? `<a href="${fixtureNudgeLink(m.phone_number, m.display_name, f.home_team, f.away_team, f.kickoff, notifyingPlayerIds.has(m.id), nudgeInfoFor(m.id, f))}" target="_blank" rel="noopener" class="btn-verify" style="background:#25D366; color:var(--white); text-decoration:none; display:inline-block;">WhatsApp</a>`
                   : `<span style="font-size:11px; color:var(--grey);">No number</span>`}
               </div>`).join("")}
           ` : `<div style="font-size:12px; color:#1c8a45;">Everyone's in ✓</div>`}
@@ -4094,25 +4115,52 @@ function whatsappNudgeLink(phoneNumber) {
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }
 
-function fixtureNudgeLink(phoneNumber, displayName, homeTeam, awayTeam, kickoff, hasNotifications) {
+function nudgeOrdinal(n) {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10] || "th"}`;
+}
+
+// info (optional) is what the admin screen already knows about this player:
+// { rank, total, gapAbove, monthMissing, hasResults }. With it the message
+// mentions where they sit in the league and how many of this month's games
+// they still have to pick; without it, it falls back to the plain version.
+function fixtureNudgeLink(phoneNumber, displayName, homeTeam, awayTeam, kickoff, hasNotifications, info) {
   const digits = phoneNumber.replace(/\D/g, "");
   const intl = digits.startsWith("0") ? `44${digits.slice(1)}` : digits;
-  const firstName = displayName.split(" ")[0];
+  const firstName = displayName.replace(/⚠️/g, "").trim().split(" ")[0];
   // Always UK time in the message, whichever timezone the admin is sending it from
   const when = new Date(kickoff).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const adminFirst = (currentPlayer && currentPlayer.display_name ? currentPlayer.display_name.split(" ")[0] : "");
-  const notifyLine = hasNotifications ? "" : "\n\nTip: switch on notifications in your Profile and the app will remind you itself, so I don't have to chase you :)";
+  const match = `${homeTeam} v ${awayTeam}`;
+
+  // Only mention the league position when it is a positive thing to say:
+  // someone on 0 points hearing they are 60th is more likely to put them off.
+  let hook = "";
+  if (info && info.hasResults && info.rank && info.total > 0) {
+    if (info.rank === 1) hook = `You're top of the league on ${info.total} pts, so don't let it slip.`;
+    else if (info.gapAbove > 0 && info.gapAbove <= 6) hook = `You're ${nudgeOrdinal(info.rank)} on ${info.total} pts, only ${info.gapAbove} off ${nudgeOrdinal(info.rank - 1)}.`;
+    else hook = `You're ${nudgeOrdinal(info.rank)} on ${info.total} pts.`;
+  }
+
   // A few openers so a player nudged several times doesn't get the identical
   // message each time. Picked from the name and kick-off day, so it is stable
   // for any one player and fixture rather than random on every tap.
   const day = new Date(kickoff).getUTCDate();
+  const h = hook ? hook + " " : "";
   const openers = [
-    `Hi ${firstName}, ${adminFirst ? adminFirst + " from" : "it's"} Pompey Predictor here. I can't see your pick for ${homeTeam} v ${awayTeam} (${when}) yet.`,
-    `Hey ${firstName}, quick one from Pompey Predictor. Still waiting on your prediction for ${homeTeam} v ${awayTeam}, ${when}.`,
-    `${firstName}, you're missing a pick for ${homeTeam} v ${awayTeam} (${when}) and it'd be a shame to leave points on the table.`
+    `Hi ${firstName}, ${adminFirst ? adminFirst + " from" : "it's"} Pompey Predictor here. ${h}I can't see your pick for ${match} (${when}) yet.`,
+    `Hey ${firstName}, quick one from Pompey Predictor. ${h}Still waiting on your prediction for ${match}, ${when}.`,
+    `${firstName}, you're missing a pick for ${match} (${when}). ${h}It'd be a shame to leave points on the table.`
   ];
   const opener = openers[(firstName.length + day) % openers.length];
-  const message = `${opener}\n\nTakes 30 seconds. If you do all of this month's fixtures in one go you can forget about it until next month.${notifyLine}`;
+
+  const left = info ? info.monthMissing : 0;
+  const ask = left > 1
+    ? `You've got ${left} games still to pick this month. Do them all in one go and you can forget about it until next month.`
+    : `Takes 30 seconds, and if you do the whole month in one go you can forget about it.`;
+  const notifyLine = hasNotifications ? "" : "\n\nTip: switch on notifications in your Profile and the app will remind you itself, so I don't have to chase you :)";
+  const message = `${opener}\n\n${ask}${notifyLine}`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }
 
