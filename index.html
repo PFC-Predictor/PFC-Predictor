@@ -761,18 +761,15 @@
             <p style="margin-bottom:6px;">📱 This isn't an app store app, it's a website saved to your phone</p>
             <p style="margin-bottom:6px;">🔑 Opening it on a new phone, or your saved login's gone? No problem — just enter your name and PIN, and you're straight back into your real account, same points, same history, nothing duplicated. Use the exact name you first signed up with, not a nickname or short version, or it won't find you</p>
             <p style="margin-bottom:6px;">👉 Still worth adding it to your Home Screen (Share icon on iPhone, then Add to Home Screen. On Android, ⋮ menu, then "Install app" or "Install and create shortcut" — if it then asks you to choose, pick "Install", not "Create shortcut", that second one just opens in Chrome and won't actually work) — that way it stays logged in day to day, and it's what lets notifications work</p>
-            <p style="margin-bottom:6px; font-size:13px; color:var(--grey);">📱 On iOS 26/27, Safari hides the Share icon by default. Tap the three lines (≡) in the address bar first, that reveals the Share icon, then carry on as above to Add to Home Screen. The video below still shows the older layout, but it ends up in the same place.</p>
-            <video controls playsinline preload="none" poster="./homescreen-tutorial-poster.jpg" style="width:100%; max-width:280px; display:block; margin:4px auto 6px; border-radius:12px;">
-              <source src="./homescreen-tutorial.mp4" type="video/mp4">
-            </video>
+            <p style="margin-bottom:6px; font-size:13px; color:var(--grey);">📱 On iOS 26/27, Safari hides the Share icon by default. Tap the three lines (≡) in the address bar first, that reveals the Share icon, then carry on as above to Add to Home Screen.</p>
             <p>🔄 Something looking off? Close the app fully and reopen it, that usually sorts it</p>
-            <p style="margin-top:6px;">🔔 Once you've added it to your Home Screen, head to Profile and turn on notifications, you'll get a nudge if you're about to miss a prediction, and a heads up once results are in</p>
-            <p style="margin-top:6px;">🎨 Prefer a dark version of the app? Head to Profile, open Settings, and pick Dark Mode under Theme, or leave it on Use System Settings and it'll follow whatever your phone's already set to</p>
+            <p style="margin-top:6px;">🔔 Once you've added it to your Home Screen, head to Profile and tap Get Notified to turn on notifications. If you haven't predicted a game you'll get a reminder about a day before kick-off and again a few hours before. After each game you'll get your result, points and league position, and a recap the next morning. A red number on the app icon means the next game still needs your prediction</p>
+            <p style="margin-top:6px;">⚙️ Prefer a dark version of the app? Head to Profile, open Settings, and pick Dark Mode under Theme, or leave it on Use System Settings and it'll follow whatever your phone's already set to</p>
             <p style="margin-top:6px;">🚫 Says notifications are blocked, even though your phone settings say they're allowed? On Android, open Chrome itself (not the app), go to the site, tap the small icon next to the address bar, then Permissions, and switch Notifications to Allow there</p>
           </div>
           <div class="modal-section">
             <h4>2. Making a prediction</h4>
-            <p style="margin-bottom:6px;">🎯 Enter a score for each fixture before kick-off, then tap Save Prediction</p>
+            <p style="margin-bottom:6px;">🎯 Enter a score for each fixture before kick-off, then tap Save prediction</p>
             <p style="margin-bottom:6px;">📅 All 46 games are already loaded — use the ‹ › arrows to flick between months, do them all in one go or dip in and out</p>
             <p>🔒 Locks the second the match kicks off, no editing after that — get it in early if you won't be free nearer the time</p>
             <p>👀 Once it locks, it moves out of here — check Picks for the result and how everyone called it</p>
@@ -780,8 +777,10 @@
           </div>
           <div class="modal-section">
             <h4>3. First Pompey goalscorer</h4>
-            <p style="margin-bottom:6px;">⚽ Only Portsmouth players count — who scores for Pompey, not the opposition</p>
-            <p>🤷 Not sure? Leave it as "No Pompey goalscorer"</p>
+            <p style="margin-bottom:6px;">⚽ Only Portsmouth players count — who scores first for Pompey, not the opposition</p>
+            <p style="margin-bottom:6px;">🤷 Not sure who? Take your best guess. If you've got Pompey scoring you need to pick a first goalscorer before you can save</p>
+            <p style="margin-bottom:6px;">⚽ If you've got Pompey not scoring, leave it as "No Pompey goalscorer", and you'll get the scorer bonus if they don't score</p>
+            <p>⚽ If Pompey's first goal is an own goal, nobody gets the scorer bonus for that match</p>
           </div>
           <div class="modal-section">
             <h4>4. How points work</h4>
@@ -795,6 +794,7 @@
             <h4>5. Prize structure</h4>
             <p id="instructions-prize" style="margin-bottom:6px;">💷 £10 to enter, 10% covers admin, the rest is the prize pool — more winners and bigger prizes as more people join, see the League for the live numbers</p>
             <p style="margin-bottom:6px;">✅ Only paid, verified entrants get paid out</p>
+            <p style="margin-bottom:6px;">💷 The PayPal pool is now closed. Paid and not showing as paid? Message Ant and he'll sort it</p>
           </div>
           <div class="modal-section">
             <h4>6. Your mobile number</h4>
@@ -803,17 +803,16 @@
           </div>
           <div class="modal-section">
             <h4>7. Around the app</h4>
-            <p style="margin-bottom:6px;"><strong>Your Season So Far</strong> — top of your Profile, shows your current rank, points, exact scores, correct results and correct goalscorers at a glance</p>
-            <p style="margin-bottom:6px;">🏆 <strong>League</strong> — live prize pool up top, full table below, tap any name for their full history</p>
+            <p style="margin-bottom:6px;"><strong>Your Season So Far</strong> — top of your Profile, shows your current rank, points, exact scores, correct results, correct goalscorers and average points a game. It also has Award Watch (are you leading a League Award, or close to one), the gap to the next place up, your last prediction and the next game you still need to predict</p>
+            <p style="margin-bottom:6px;">🏆 <strong>League</strong> — live prize pool up top, the biggest mover after the latest result, then the full table. Tap any name for their full history: what they predicted, who they picked to score first, and what actually happened</p>
             <p style="margin-bottom:6px;">🏅 <strong>Season Records</strong> — sits under the League, tracks the best streaks and scores of the season</p>
             <p style="margin-bottom:6px;">👀 <strong>Picks</strong> — its own tab, shows what everyone called once a match kicks off, grouped by scoreline</p>
-            <video controls playsinline preload="none" poster="./picks-updates-intro-poster.jpg" style="width:100%; max-width:280px; display:block; margin:4px auto 6px; border-radius:12px;">
-              <source src="./picks-updates-intro.mp4" type="video/mp4">
-            </video>
+            <p style="margin-bottom:6px;"><strong>● Live now</strong> — while a match is on, a Live now card replaces Next Up at the top of Predictions. Tap it to see what everyone picked, and it sits at the top of Picks too</p>
             <p style="margin-bottom:6px;"><strong>Prediction Split</strong> — inside Picks, shows how everyone's split on the next fixture</p>
-            <p style="margin-bottom:6px;"><strong>League Awards</strong> — also inside Picks: Most Exact Scores, Most Correct Results (includes exact scores, since those are correct too), Most Correct First Goalscorers, the two Most Predicted Scorers (as a percentage of picks), and the Points Average per game. Best Called Match now lives in Season Records</p>
+            <p style="margin-bottom:6px;"><strong>League Awards</strong> — also inside Picks: Most Exact Scores, Most Correct Results (includes exact scores, since those are correct too), Most Correct First Goalscorers, the two Most Predicted Scorers (as a percentage of picks), Pompey's Top First Goalscorer, and the Points Average per game. Best Called Match lives in Season Records</p>
+            <p style="margin-bottom:6px;">🚀 <strong>Top of the table?</strong> — if you're leading a League Award, or you're the biggest mover after a result, a banner appears at the top of Predictions</p>
             <p style="margin-bottom:6px;">📢 <strong>Updates</strong> — anything new pops up automatically when you open the app; past ones live under Past Updates here in Profile, and Suggest a feature sits just under Get Notified</p>
-            <p style="margin-bottom:6px;">🔗 <strong>Share</strong> — up top on League, get a QR code and link to invite someone</p>
+            <p style="margin-bottom:6px;"><strong>Share</strong> — the QR code icon at the top right of the app gives you a QR code and link to invite someone</p>
             <p style="margin-bottom:6px;">🔑 Forgotten your PIN? Just message Ant, he can sort you a new one</p>
             <p style="margin-bottom:6px;">📲 Regularly switch between two devices? Sign out of one before logging into the other, otherwise whichever you used most recently becomes the active one and predictions made on the other stop counting</p>
             <p>⚠️ Symbol next to a name? Just a possible duplicate signup Ant's sorting — nothing to worry about</p>
