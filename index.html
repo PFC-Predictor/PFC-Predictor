@@ -342,7 +342,8 @@
 
   /* ---------- match card ---------- */
   .match-card{margin-bottom:12px;}
-  .match-card .mc-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+  .match-card .mc-top{display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; text-align:center; margin-bottom:10px;}
+  .match-card .mc-top > div:empty{display:none;}
   .mc-teams{font-weight:700; font-size:14px;}
   .mc-badge{
     font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px;
@@ -740,10 +741,7 @@
       </div>
       <div class="card" id="pay-entry-card" style="text-align:center;">
         <h3 style="margin-top:0;">£10 entry</h3>
-        <p style="font-size:13px; color:var(--grey); margin-bottom:14px;">Pay into the shared PayPal pool to confirm your place in the league.</p>
-        <a href="https://www.paypal.com/pool/9q61PGoEEs?sr=ancr" target="_blank" rel="noopener" class="btn-primary" style="display:block; text-decoration:none; line-height:44px; background:var(--navy);">Pay via PayPal Pool</a>
-        <p style="font-size:11px; color:var(--grey); margin-top:10px; margin-bottom:0;">This button opens the pool — you'll still need to tap Contribute inside PayPal itself to actually send your £10.</p>
-        <p style="font-size:11px; color:var(--grey); margin-top:6px; margin-bottom:0;">No PayPal account? Tap "Contribute as a Guest" once you're on the page — you don't need to sign up.</p>
+        <p style="font-size:13px; color:var(--grey); margin-bottom:0;">The PayPal pool is now closed. If you've paid and aren't showing as paid, message Ant and he'll sort it.</p>
       </div>
       <div class="card collapsible collapsed" style="padding:0;">
         <div class="collapsible-header" id="past-updates-toggle">
@@ -796,8 +794,7 @@
           <div class="modal-section">
             <h4>5. Prize structure</h4>
             <p id="instructions-prize" style="margin-bottom:6px;">💷 £10 to enter, 10% covers admin, the rest is the prize pool — more winners and bigger prizes as more people join, see the League for the live numbers</p>
-            <p style="margin-bottom:6px;">✅ Only paid, verified entrants get paid out — make sure you've paid via the PayPal Pool</p>
-            <p>🅿️ No PayPal account? Tap "Contribute as a Guest" on the PayPal page, no sign up needed</p>
+            <p style="margin-bottom:6px;">✅ Only paid, verified entrants get paid out</p>
           </div>
           <div class="modal-section">
             <h4>6. Your mobile number</h4>
@@ -823,7 +820,7 @@
           </div>
           <div class="modal-section">
             <h4>8. If it all goes wrong</h4>
-            <p>💸 System failure mid-season? The league's cancelled and everyone gets their money back via the PayPal Pool, as fast as possible</p>
+            <p>💸 System failure mid-season? The league's cancelled and everyone gets their money back via PayPal, as fast as possible</p>
           </div>
         </div>
       </div>
@@ -993,8 +990,7 @@
         <button class="icon-btn modal-close" aria-label="Close" style="background:var(--grey-light); color:var(--navy-text);">✕</button>
       </div>
       <div class="modal-body" style="text-align:center;">
-        <p style="font-size:14px; color:var(--grey); margin-bottom:14px;">Nice first prediction! Just checking, since you're not marked as paid yet, £10 confirms your place in the league. No PayPal account? Tap "Contribute as a Guest" once you're on the page.</p>
-        <a href="https://www.paypal.com/pool/9q61PGoEEs?sr=ancr" target="_blank" rel="noopener" class="btn-primary" style="display:block; text-decoration:none; line-height:44px; background:var(--navy);">Pay via PayPal Pool</a>
+        <p style="font-size:14px; color:var(--grey); margin-bottom:14px;">Nice first prediction! You're not marked as paid yet, and the PayPal pool has now closed. If you've already paid, message Ant and he'll sort it.</p>
       </div>
     </div>
   </div>
@@ -3074,12 +3070,11 @@ function maybeShowOnboarding() {
     </div>
     <div class="modal-section">
       <h4>App Failure Policy</h4>
-      <p>In the unlikely event of a system failure halfway through the season, the league will be officially cancelled and 100% of joining fees will be refunded by the admin as quickly as possible via the PayPal Pool.</p>
+      <p>In the unlikely event of a system failure halfway through the season, the league will be officially cancelled and 100% of joining fees will be refunded by the admin as quickly as possible via PayPal.</p>
     </div>
     <div class="modal-section pay-reminder-section" style="border-radius:12px; padding:12px; margin:0 -4px;">
       <h4>💷 Have you paid?</h4>
-      <p>£10 entry confirms your place in the league. If you haven't yet, pay now so you don't forget. No PayPal account? Tap "Contribute as a Guest" once you're on the page, you don't need to sign up.</p>
-      <a href="https://www.paypal.com/pool/9q61PGoEEs?sr=ancr" target="_blank" rel="noopener" class="btn-primary" style="display:block; text-align:center; text-decoration:none; line-height:44px; background:var(--navy); margin-top:8px;">Pay via PayPal Pool</a>
+      <p>The PayPal pool is now closed. If you've paid and aren't showing as paid, message Ant and he'll sort it.</p>
     </div>`;
   openModal("modal-onboarding");
   currentPlayer.has_seen_onboarding = true; // keep in-memory copy consistent immediately
@@ -4111,7 +4106,7 @@ function whatsappNudgeLink(phoneNumber) {
   // UK numbers are typically stored starting with 0 — WhatsApp needs the
   // international form with the leading 0 dropped and 44 in its place.
   const intl = digits.startsWith("0") ? `44${digits.slice(1)}` : digits;
-  const message = "Hi! Thanks for joining. Please don't forget to pay your £10 entry via https://www.paypal.com/pool/9q61PGoEEs?sr=ancr . No PayPal account? Tap \"Contribute as a Guest\" on that page, you don't need to sign up. If you no longer want to be part of the league, just let me know and I'll remove you.";
+  const message = "Hi! Thanks for joining. I don't have your £10 entry marked as paid. The PayPal pool has now closed, so if you've already paid, let me know how and when and I'll sort it. If you no longer want to be part of the league, just let me know and I'll remove you.";
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }
 
