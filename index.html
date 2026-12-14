@@ -788,6 +788,7 @@
             <p style="margin-bottom:6px;">📊 Max 5 points a match — exact replaces correct, they don't stack</p>
             <p style="margin-bottom:6px;">🏆 Level on points? Most exact scores wins, then most correct goalscorers</p>
             <p style="margin-bottom:6px;">🏆 Cup games (Carabao Cup, FA Cup) — 90 minutes only, extra time and penalties don't count</p>
+            <p style="margin-bottom:6px;">✖️2 Every Pompey FA Cup tie this season is worth double: 6 exact score, 2 correct result, 4 first Pompey goalscorer</p>
             <p>💰 Prizes only go to verified entrants, whatever your league position</p>
           </div>
           <div class="modal-section">
@@ -957,6 +958,7 @@
       </div>
       <div class="modal-body">
         <div class="modal-section" id="app-update-body"></div>
+        <button id="app-update-fixture" class="hidden" style="display:block; width:100%; padding:12px; margin:4px 0 8px; border:none; border-radius:8px; background:var(--gold); color:#111; font-weight:700; cursor:pointer;"></button>
         <div style="text-align:center; font-size:12px; color:var(--grey); margin-top:6px;">
           💡 Got an idea? <a href="#" id="app-update-suggest" style="color:var(--link); font-weight:700;">Suggest a feature in Profile</a>
         </div>
@@ -1960,9 +1962,43 @@ async function checkForUnseenUpdate() {
     document.getElementById("modal-app-update").onclick = (e) => {
       if (e.target.id === "modal-app-update") dismiss();
     };
+    await setUpCupButton(latest, dismiss);
     openModal("modal-app-update");
     return true;
   } catch (e) { return false; }
+}
+
+// "Make your pick" button on the What's New pop-up. Only shows when the update
+// mentions the FA Cup and there is an FA Cup fixture still to kick off.
+async function setUpCupButton(update, dismiss) {
+  const btn = document.getElementById("app-update-fixture");
+  btn.classList.add("hidden");
+  btn.style.display = "none";
+  if (!/FA Cup/i.test(`${update.version || ""} ${update.notes || ""}`)) return;
+  try {
+    const fixtures = await sbFetchAll("fixtures?select=*&order=kickoff.asc");
+    const tie = fixtures.find(f => f.competition === "FA Cup" && new Date(f.kickoff).getTime() > Date.now());
+    if (!tie) return;
+    const opponent = /portsmouth|pompey/i.test(tie.home_team) ? tie.away_team : tie.home_team;
+    btn.textContent = `Make your ${opponent} pick`;
+    btn.classList.remove("hidden");
+    btn.style.display = "block";
+    btn.onclick = () => { dismiss(); goToFixture(tie); };
+  } catch (e) { /* the pop-up still shows, just without the button */ }
+}
+
+async function goToFixture(fixture) {
+  document.querySelector('nav.floating-nav .tab[data-view="fixtures"]')?.click();
+  const month = monthKeyFor(fixture.kickoff);
+  if (!availableMonths.includes(month)) availableMonths = [...availableMonths, month].sort();
+  currentMonthKey = month;
+  await renderMonth(month);
+  const card = document.getElementById(`fixture-card-${fixture.id}`);
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.style.transition = "box-shadow 0.3s";
+  card.style.boxShadow = "0 0 0 3px var(--gold)";
+  setTimeout(() => { card.style.boxShadow = ""; }, 2500);
 }
 
 document.getElementById("profile-instructions-toggle").addEventListener("click", (e) => {
@@ -3145,6 +3181,9 @@ function calcPoints(prediction, result) {
     breakdown.scorer = true;
     breakdown.total += POINTS.SCORER;
   }
+  // FA Cup ties are worth double. The database sets points_multiplier when a
+  // result is saved; anything without it scores as normal.
+  breakdown.total *= result.points_multiplier || 1;
   return breakdown;
 }
 function outcomeOf(homeScore, awayScore) {
@@ -3607,7 +3646,7 @@ function buildMatchCard(fixture, squad, existingPred, result) {
   const header = `
     <div class="mc-top">
       <div>
-        ${isCup ? `<div style="font-size:10px; font-weight:700; color:var(--red-text); letter-spacing:0.5px; text-transform:uppercase;">🏆 ${fixture.competition}</div>` : ""}
+        ${isCup ? `<div style="font-size:10px; font-weight:700; color:var(--red-text); letter-spacing:0.5px; text-transform:uppercase;">🏆 ${fixture.competition}${fixture.competition === "FA Cup" ? " · Double points" : ""}</div>` : ""}
       </div>
       ${badge}
     </div>`;
