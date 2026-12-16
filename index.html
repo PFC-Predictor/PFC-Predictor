@@ -360,6 +360,7 @@
   }
   .mc-scores input:focus{border-color:var(--navy-text); outline:none; background:var(--card-bg);}
   .crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto;}
+  .mc-scores .crest{width:56px; height:56px;}
   .hero-card .match .crest{display:inline-block; width:32px; height:32px; vertical-align:middle; margin:0 8px 3px;}
   .mc-scores .sep{font-family:'Barlow', Impact, sans-serif; font-size:22px; color:var(--grey);}
   .mc-scorer{margin-bottom:10px;}
@@ -3406,13 +3407,21 @@ const CREST_ALIASES = {
   "wolves":"wolves","wolverhampton":"wolves","wolverhampton wanderers":"wolves",
   "wrexham":"wrexham"
 };
-function crestImg(team) {
+function crestImg(team, side) {
   const key = String(team || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9 ]/g, " ")
     .replace(/\b(a?fc)\b/g, " ").replace(/\s+/g, " ").trim();
   const file = CREST_ALIASES[key];
   if (!file) return "";
+  // On fixture cards (side given) the crest replaces the team name. If the
+  // image ever fails to load, the name is put back so the card never loses it.
+  if (side) {
+    const name = escapeHtml(team);
+    return `<img class="crest" src="crests/${file}.png" width="56" height="56" alt="${name}" title="${name}" loading="lazy" onerror="var s=document.createElement('span');s.className='mc-team ${side}';s.textContent=this.alt;this.replaceWith(s)">`;
+  }
   return `<img class="crest" src="crests/${file}.png" width="28" height="28" alt="" loading="lazy" onerror="this.remove()">`;
 }
+// Crest if we have one, otherwise the team name as plain text.
+const teamSlot = (team, side) => crestImg(team, side) || `<span class="mc-team ${side}">${escapeHtml(team)}</span>`;
 
 function fmtKickoff(iso) {
   const d = new Date(iso);
@@ -3693,15 +3702,13 @@ function buildMatchCard(fixture, squad, existingPred, result) {
 
   wrap.innerHTML = header + `
     <div class="mc-scores">
-      <span class="mc-team home">${fixture.home_team}</span>
-      ${crestImg(fixture.home_team)}
+      ${teamSlot(fixture.home_team, "home")}
       <input type="tel" inputmode="numeric" maxlength="1" class="mc-home"
         aria-label="${fixture.home_team} score" value="${existingPred?.home_score ?? ""}">
       <span class="sep">–</span>
       <input type="tel" inputmode="numeric" maxlength="1" class="mc-away"
         aria-label="${fixture.away_team} score" value="${existingPred?.away_score ?? ""}">
-      ${crestImg(fixture.away_team)}
-      <span class="mc-team away">${fixture.away_team}</span>
+      ${teamSlot(fixture.away_team, "away")}
     </div>
     <div class="mc-scorer">
       <label>First Pompey goalscorer</label>
