@@ -359,6 +359,8 @@
     border-radius:12px; border:2px solid var(--grey-light); background:var(--grey-light); color:var(--text);
   }
   .mc-scores input:focus{border-color:var(--navy-text); outline:none; background:var(--card-bg);}
+  .crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto;}
+  .hero-card .match .crest{display:inline-block; width:32px; height:32px; vertical-align:middle; margin:0 8px 3px;}
   .mc-scores .sep{font-family:'Barlow', Impact, sans-serif; font-size:22px; color:var(--grey);}
   .mc-scorer{margin-bottom:10px;}
   .mc-scorer label{font-size:11px; color:var(--grey); display:block; margin-bottom:4px;}
@@ -812,6 +814,7 @@
             <p style="margin-bottom:6px;"><strong>Prediction Split</strong> — inside Picks, shows how everyone's split on the next fixture</p>
             <p style="margin-bottom:6px;"><strong>League Awards</strong> — also inside Picks: Most Exact Scores, Most Correct Results (includes exact scores, since those are correct too), Most Correct First Goalscorers, the two Most Predicted Scorers (as a percentage of picks), Pompey's Top First Goalscorer, and the Points Average per game. Best Called Match lives in Season Records</p>
             <p style="margin-bottom:6px;">🚀 <strong>Top of the table?</strong> — if you're leading a League Award, or you're the biggest mover after a result, a banner appears at the top of Predictions</p>
+            <p style="margin-bottom:6px;">🛡️ Club crests courtesy of <a href="https://football-logos.cc" target="_blank" rel="noopener" style="color:var(--link); font-weight:700;">football-logos.cc</a></p>
             <p style="margin-bottom:6px;">📢 <strong>Updates</strong> — anything new pops up automatically when you open the app; past ones live under Past Updates here in Profile, and Suggest a feature sits just under Get Notified</p>
             <p style="margin-bottom:6px;"><strong>Share</strong> — the QR code icon at the top right of the app gives you a QR code and link to invite someone</p>
             <p style="margin-bottom:6px;">🔑 Forgotten your PIN? Just message Ant, he can sort you a new one</p>
@@ -3374,6 +3377,43 @@ async function initFixturesView() {
   refreshAppBadge();
 }
 
+// Club crests live in the crests folder next to index.html. Team names are
+// matched loosely (case, FC/AFC, common short forms) so "Wolves", "Wolverhampton
+// Wanderers" and "wolves" all find wolves.png. A team with no crest file simply
+// shows no image; nothing else changes.
+const CREST_ALIASES = {
+  "birmingham":"birmingham","birmingham city":"birmingham",
+  "blackburn":"blackburn-rovers","blackburn rovers":"blackburn-rovers",
+  "bolton":"bolton","bolton wanderers":"bolton",
+  "bristol city":"bristol-city","burnley":"burnley",
+  "cardiff":"cardiff-city","cardiff city":"cardiff-city",
+  "charlton":"charlton","charlton athletic":"charlton",
+  "derby":"derby-county","derby county":"derby-county",
+  "lincoln":"lincoln-city","lincoln city":"lincoln-city",
+  "luton":"luton-town","luton town":"luton-town",
+  "middlesbrough":"middlesbrough","boro":"middlesbrough","millwall":"millwall",
+  "norwich":"norwich-city","norwich city":"norwich-city",
+  "portsmouth":"portsmouth","pompey":"portsmouth",
+  "preston":"preston-north-end","preston north end":"preston-north-end","pne":"preston-north-end",
+  "qpr":"queens-park-rangers","queens park rangers":"queens-park-rangers",
+  "sheffield united":"sheffield-united","sheffield utd":"sheffield-united","sheff utd":"sheffield-united",
+  "southampton":"southampton",
+  "stoke":"stoke-city","stoke city":"stoke-city",
+  "swansea":"swansea-city","swansea city":"swansea-city",
+  "watford":"watford",
+  "west brom":"west-bromwich-albion","west bromwich albion":"west-bromwich-albion","west bromwich":"west-bromwich-albion","wba":"west-bromwich-albion",
+  "west ham":"west-ham","west ham united":"west-ham","west ham utd":"west-ham",
+  "wolves":"wolves","wolverhampton":"wolves","wolverhampton wanderers":"wolves",
+  "wrexham":"wrexham"
+};
+function crestImg(team) {
+  const key = String(team || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\b(a?fc)\b/g, " ").replace(/\s+/g, " ").trim();
+  const file = CREST_ALIASES[key];
+  if (!file) return "";
+  return `<img class="crest" src="crests/${file}.png" width="28" height="28" alt="" loading="lazy" onerror="this.remove()">`;
+}
+
 function fmtKickoff(iso) {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -3425,7 +3465,7 @@ async function renderHeroCard(next, live) {
     slot.innerHTML = `
       <div class="hero-card live" id="hero-card" style="cursor:pointer;">
         <div class="eyebrow">● Live now</div>
-        <div class="match display">${live.home_team.toUpperCase()} v ${live.away_team.toUpperCase()}</div>
+        <div class="match display">${live.home_team.toUpperCase()}${crestImg(live.home_team)} v ${crestImg(live.away_team)}${live.away_team.toUpperCase()}</div>
         <div class="kickoff" id="hero-live-since">${sinceKickoffText(live.kickoff)}</div>
         <span class="live-cta">See what everyone picked →</span>
         ${nextLine}
@@ -3446,7 +3486,7 @@ async function renderNextUpHero(next) {
   slot.innerHTML = `
     <div class="hero-card" id="hero-card" style="cursor:pointer;">
       <div class="eyebrow">Next Up</div>
-      <div class="match display">${next.home_team.toUpperCase()} v ${next.away_team.toUpperCase()}</div>
+      <div class="match display">${next.home_team.toUpperCase()}${crestImg(next.home_team)} v ${crestImg(next.away_team)}${next.away_team.toUpperCase()}</div>
       <div class="kickoff">${fmtKickoff(next.kickoff)}</div>
       <div class="countdown" id="hero-countdown">${countdownText(next.kickoff)}</div>
     </div>`;
@@ -3654,11 +3694,13 @@ function buildMatchCard(fixture, squad, existingPred, result) {
   wrap.innerHTML = header + `
     <div class="mc-scores">
       <span class="mc-team home">${fixture.home_team}</span>
+      ${crestImg(fixture.home_team)}
       <input type="tel" inputmode="numeric" maxlength="1" class="mc-home"
         aria-label="${fixture.home_team} score" value="${existingPred?.home_score ?? ""}">
       <span class="sep">–</span>
       <input type="tel" inputmode="numeric" maxlength="1" class="mc-away"
         aria-label="${fixture.away_team} score" value="${existingPred?.away_score ?? ""}">
+      ${crestImg(fixture.away_team)}
       <span class="mc-team away">${fixture.away_team}</span>
     </div>
     <div class="mc-scorer">
