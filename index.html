@@ -361,6 +361,8 @@
   .mc-scores input:focus{border-color:var(--navy-text); outline:none; background:var(--card-bg);}
   .crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto;}
   .mc-scores .crest{width:40px; height:40px;}
+  .hero-card .match.crests-only{display:flex; align-items:center; justify-content:center; gap:18px; margin:10px 0 6px;}
+  .hero-card .match.crests-only .crest{width:76px; height:76px; margin:0;}
   .mc-team-col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center;}
   .mc-team-col .nm{font-size:11px; font-weight:700; line-height:1.15; overflow-wrap:break-word; max-width:100%;}
   .hero-card .match .crest{display:inline-block; width:32px; height:32px; vertical-align:middle; margin:0 8px 3px;}
@@ -3420,6 +3422,17 @@ function crestImg(team, side) {
   }
   return `<img class="crest" src="crests/${file}.png" width="28" height="28" alt="" loading="lazy" onerror="this.remove()">`;
 }
+// Big crest for the Next Up card. Returns "" if there is no crest file, so the
+// card can fall back to showing names. If an image fails to load, the name is
+// put back in its place.
+function heroCrest(team) {
+  const tag = crestImg(team, "hero");
+  if (!tag) return "";
+  const name = escapeHtml(team);
+  return tag.replace('width="40" height="40" alt=""', `width="76" height="76" alt="${name}" title="${name}"`)
+    .replace('onerror="this.remove()"', `onerror="var s=document.createElement('span');s.textContent=this.alt;this.replaceWith(s)"`);
+}
+
 // Fixture card side: small crest above a small club name. No crest file just
 // means the name on its own, and a crest that fails to load is removed.
 const teamSlot = (team, side) => `<div class="mc-team-col">${crestImg(team, side)}<span class="nm">${escapeHtml(team)}</span></div>`;
@@ -3496,7 +3509,12 @@ async function renderNextUpHero(next) {
   slot.innerHTML = `
     <div class="hero-card" id="hero-card" style="cursor:pointer;">
       <div class="eyebrow">Next Up</div>
-      <div class="match display">${next.home_team.toUpperCase()}${crestImg(next.home_team)} v ${crestImg(next.away_team)}${next.away_team.toUpperCase()}</div>
+      ${(() => {
+        const hc = heroCrest(next.home_team), ac = heroCrest(next.away_team);
+        return hc && ac
+          ? `<div class="match display crests-only" aria-label="${escapeHtml(next.home_team)} v ${escapeHtml(next.away_team)}">${hc}<span>v</span>${ac}</div>`
+          : `<div class="match display">${next.home_team.toUpperCase()}${crestImg(next.home_team)} v ${crestImg(next.away_team)}${next.away_team.toUpperCase()}</div>`;
+      })()}
       <div class="kickoff">${fmtKickoff(next.kickoff)}</div>
       <div class="countdown" id="hero-countdown">${countdownText(next.kickoff)}</div>
     </div>`;
