@@ -360,7 +360,9 @@
   }
   .mc-scores input:focus{border-color:var(--navy-text); outline:none; background:var(--card-bg);}
   .crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto;}
-  .mc-scores .crest{width:56px; height:56px;}
+  .mc-scores .crest{width:40px; height:40px;}
+  .mc-team-col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center;}
+  .mc-team-col .nm{font-size:11px; font-weight:700; line-height:1.15; overflow-wrap:break-word; max-width:100%;}
   .hero-card .match .crest{display:inline-block; width:32px; height:32px; vertical-align:middle; margin:0 8px 3px;}
   .mc-scores .sep{font-family:'Barlow', Impact, sans-serif; font-size:22px; color:var(--grey);}
   .mc-scorer{margin-bottom:10px;}
@@ -3412,16 +3414,15 @@ function crestImg(team, side) {
     .replace(/\b(a?fc)\b/g, " ").replace(/\s+/g, " ").trim();
   const file = CREST_ALIASES[key];
   if (!file) return "";
-  // On fixture cards (side given) the crest replaces the team name. If the
-  // image ever fails to load, the name is put back so the card never loses it.
+  // On fixture cards (side given) the crest sits above the club name.
   if (side) {
-    const name = escapeHtml(team);
-    return `<img class="crest" src="crests/${file}.png" width="56" height="56" alt="${name}" title="${name}" loading="lazy" onerror="var s=document.createElement('span');s.className='mc-team ${side}';s.textContent=this.alt;this.replaceWith(s)">`;
+    return `<img class="crest" src="crests/${file}.png" width="40" height="40" alt="" loading="lazy" onerror="this.remove()">`;
   }
   return `<img class="crest" src="crests/${file}.png" width="28" height="28" alt="" loading="lazy" onerror="this.remove()">`;
 }
-// Crest if we have one, otherwise the team name as plain text.
-const teamSlot = (team, side) => crestImg(team, side) || `<span class="mc-team ${side}">${escapeHtml(team)}</span>`;
+// Fixture card side: small crest above a small club name. No crest file just
+// means the name on its own, and a crest that fails to load is removed.
+const teamSlot = (team, side) => `<div class="mc-team-col">${crestImg(team, side)}<span class="nm">${escapeHtml(team)}</span></div>`;
 
 function fmtKickoff(iso) {
   const d = new Date(iso);
