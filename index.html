@@ -5545,21 +5545,6 @@ function renderSeasonRecords(players, predictions, allResults, resultsByFixture,
   }
   const playerById = new Map(players.map(p => [p.id, p]));
 
-  // highest single match score
-  let highestTotal = -1, highestEntries = [];
-  predictions.forEach(pred => {
-    const result = resultsByFixture.get(pred.fixture_id);
-    if (!result) return;
-    const bd = calcPoints(pred, result);
-    if (bd.total > highestTotal) {
-      highestTotal = bd.total;
-      highestEntries = [{ player: playerById.get(pred.player_id), fixture: fixtureById.get(pred.fixture_id) }];
-    } else if (bd.total === highestTotal && bd.total > 0) {
-      highestEntries.push({ player: playerById.get(pred.player_id), fixture: fixtureById.get(pred.fixture_id) });
-    }
-  });
-  const highest = highestEntries.length ? { total: highestTotal, entries: highestEntries } : null;
-
   // cumulative exact / scorer counts, and chronological streaks
   const orderedFixtureIds = [...resultsByFixture.entries()]
     .map(([fid]) => fixtureById.get(fid))
@@ -5625,27 +5610,56 @@ function renderSeasonRecords(players, predictions, allResults, resultsByFixture,
     if (!bestMatch || correctCount > bestMatch.correctCount) bestMatch = { fixture: f, correctCount, total: preds.length };
   });
 
+  // hardest match to call: fewest players with the right result (same 5+ rule)
+  let hardestMatch = null;
+  fixtureById.forEach(f => {
+    const result = resultsByFixture.get(f.id);
+    if (!result) return;
+    const preds = predictions.filter(p => p.fixture_id === f.id && p.home_score != null);
+    if (preds.length < 5) return;
+    const correctCount = preds.filter(p => outcomeOf(p.home_score, p.away_score) === outcomeOf(result.home_score, result.away_score)).length;
+    if (!hardestMatch || correctCount / preds.length < hardestMatch.correctCount / hardestMatch.total) hardestMatch = { fixture: f, correctCount, total: preds.length };
+  });
+  if (hardestMatch && bestMatch && hardestMatch.fixture.id === bestMatch.fixture.id) hardestMatch = null;
+
+  // lone wolf: the only player to nail the exact score in a match (5+ predictions)
+  const loneWolfCounts = new Map();
+  resultsByFixture.forEach((result, fid) => {
+    const preds = predictions.filter(p => p.fixture_id === fid && p.home_score != null);
+    if (preds.length < 5) return;
+    const exacts = preds.filter(p => p.home_score === result.home_score && p.away_score === result.away_score);
+    if (exacts.length === 1 && playerById.has(exacts[0].player_id)) {
+      loneWolfCounts.set(exacts[0].player_id, (loneWolfCounts.get(exacts[0].player_id) || 0) + 1);
+    }
+  });
+  const loneWolf = topOf(loneWolfCounts, 1);
+
+  // current streak: correct results in a row right now, up to the latest result
+  const currentStreak = topOf(correctStreaks, 2);
+
+  const names = (list, cap = 3) => list.length > cap ? `${list.slice(0, cap).map(p => p.display_name).join(", ")} and ${list.length - cap} more` : list.map(p => p.display_name).join(", ");
+
   const rows = [
-    highest && `<div class="record-row"><div class="rlabel">Highest single match score</div><div class="rdetail">${highest.entries.map(e => e.player?.display_name || "—").join(", ")} — ${highest.total} pts (${highest.entries[0].fixture ? `${highest.entries[0].fixture.home_team} v ${highest.entries[0].fixture.away_team}` : "unknown fixture"})</div></div>`,
-    mostExact && `<div class="record-row"><div class="rlabel">Most exact scores</div><div class="rdetail">${mostExact.players.map(p => p.display_name).join(", ")} — ${mostExact.value}</div></div>`,
-    mostScorer && `<div class="record-row"><div class="rlabel">Most first Pompey goalscorer picks correct</div><div class="rdetail">${mostScorer.players.map(p => p.display_name).join(", ")} — ${mostScorer.value}</div></div>`,
     longestCorrectStreak && `<div class="record-row"><div class="rlabel">Longest correct-result streak</div><div class="rdetail">${longestCorrectStreak.players.map(p => p.display_name).join(", ")} — ${longestCorrectStreak.value}</div></div>`,
     longestExactStreak && `<div class="record-row"><div class="rlabel">Longest exact-score streak</div><div class="rdetail">${longestExactStreak.players.map(p => p.display_name).join(", ")} — ${longestExactStreak.value}</div></div>`,
+    currentStreak && `<div class="record-row"><div class="rlabel">Current correct-result streak</div><div class="rdetail">${names(currentStreak.players)} — ${currentStreak.value} in a row</div></div>`,
     bestMatch && `<div class="record-row"><div class="rlabel">Best called match</div><div class="rdetail">${bestMatch.fixture.home_team} v ${bestMatch.fixture.away_team} — ${bestMatch.correctCount}/${bestMatch.total} correct</div></div>`,
-    bestRate && `<div class="record-row"><div class="rlabel">Best performance rate</div><div class="rdetail">${bestRate.player.display_name} — ${bestRate.rate.toFixed(2)} pts/prediction</div></div>`
+    hardestMatch && `<div class="record-row"><div class="rlabel">Hardest match to call</div><div class="rdetail">${hardestMatch.fixture.home_team} v ${hardestMatch.fixture.away_team} — only ${hardestMatch.correctCount}/${hardestMatch.total} got the result</div></div>`,
+    loneWolf && `<div class="record-row"><div class="rlabel">Lone wolf (only one to nail the exact score)</div><div class="rdetail">${names(loneWolf.players)} — ${loneWolf.value}</div></div>`,
+    bestRate && `<div class="record-row"><div class="rlabel">Result accuracy rate</div><div class="rdetail">${bestRate.player.display_name} — ${bestRate.rate.toFixed(2)} per prediction (exact 3, correct result 1)</div></div>`
   ].filter(Boolean);
 
   body.innerHTML = rows.join("") + `<button class="share-btn" id="btn-share-records">Share to WhatsApp</button>`;
 
   document.getElementById("btn-share-records")?.addEventListener("click", () => {
     const lines = ["🏅 Pompey Predictor — Season Records"];
-    if (highest) lines.push(`Highest match score: ${highest.entries.map(e => e.player?.display_name).join(", ")} — ${highest.total} pts`);
-    if (mostExact) lines.push(`Most exact scores: ${mostExact.players.map(p => p.display_name).join(", ")} — ${mostExact.value}`);
-    if (mostScorer) lines.push(`Most scorer picks: ${mostScorer.players.map(p => p.display_name).join(", ")} — ${mostScorer.value}`);
     if (longestCorrectStreak) lines.push(`Longest correct streak: ${longestCorrectStreak.players.map(p => p.display_name).join(", ")} — ${longestCorrectStreak.value}`);
     if (longestExactStreak) lines.push(`Longest exact streak: ${longestExactStreak.players.map(p => p.display_name).join(", ")} — ${longestExactStreak.value}`);
+    if (currentStreak) lines.push(`Current streak: ${names(currentStreak.players)} — ${currentStreak.value} in a row`);
     if (bestMatch) lines.push(`Best called match: ${bestMatch.fixture.home_team} v ${bestMatch.fixture.away_team} — ${bestMatch.correctCount}/${bestMatch.total}`);
-    if (bestRate) lines.push(`Best rate: ${bestRate.player.display_name} — ${bestRate.rate.toFixed(2)} pts/prediction`);
+    if (hardestMatch) lines.push(`Hardest match to call: ${hardestMatch.fixture.home_team} v ${hardestMatch.fixture.away_team} — only ${hardestMatch.correctCount}/${hardestMatch.total}`);
+    if (loneWolf) lines.push(`Lone wolf: ${names(loneWolf.players)} — ${loneWolf.value}`);
+    if (bestRate) lines.push(`Result accuracy rate: ${bestRate.player.display_name} — ${bestRate.rate.toFixed(2)} per prediction`);
     const text = lines.join("\n");
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else navigator.clipboard?.writeText(text).then(() => alert("Copied to clipboard."));
