@@ -560,6 +560,14 @@
   .award-item{display:flex; justify-content:space-between; font-size:12px; padding:5px 0; border-top:1px solid rgba(255,255,255,0.15);}
   .award-item .al{color:rgba(255,255,255,0.7);}
   .award-item .av{font-weight:700; color:var(--white); text-align:right;}
+  .award-item[data-award]{cursor:pointer;}
+  .award-item[data-award] .av::after{content:" \203A"; opacity:0.6;}
+  .award-pop h3{font-family:'Barlow', Impact, sans-serif; font-size:15px; margin:14px 0 4px;}
+  .award-pop h3:first-child{margin-top:0;}
+  .award-pop .ap-row{display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid var(--grey-light); font-size:13px;}
+  .award-pop .ap-row .sub{display:block; font-size:11px; color:var(--grey); margin-top:1px;}
+  .award-pop .ap-row .rt{font-weight:700; text-align:right; flex:0 0 auto;}
+  .award-pop .ap-note{font-size:11px; color:var(--grey); margin-top:10px;}
   .picks-filter{margin-bottom:12px;}
   .picks-filter select{
     width:100%; height:42px; border-radius:10px; border:1px solid var(--grey-light); padding:0 12px; font-size:13px; background:var(--card-bg); color:var(--text);
@@ -817,7 +825,7 @@
             <p style="margin-bottom:6px;">👀 <strong>Picks</strong> — its own tab, shows what everyone called once a match kicks off, grouped by scoreline</p>
             <p style="margin-bottom:6px;"><strong>● Live now</strong> — while a match is on, a Live now card replaces Next Up at the top of Predictions. Tap it to see what everyone picked, and it sits at the top of Picks too</p>
             <p style="margin-bottom:6px;"><strong>Prediction Split</strong> — inside Picks, shows how everyone's split on the next fixture</p>
-            <p style="margin-bottom:6px;"><strong>League Awards</strong> — also inside Picks: Most Exact Scores, Most Correct Results (includes exact scores, since those are correct too), Most Correct First Goalscorers, the two Most Predicted Scorers (as a percentage of picks), Pompey's Top First Goalscorer, and the Points Average per game. Best Called Match lives in Season Records</p>
+            <p style="margin-bottom:6px;"><strong>League Awards</strong> — also inside Picks: Most Exact Scores, Most Correct Results (includes exact scores, since those are correct too), Most Correct First Goalscorers, the two Most Predicted Scorers (as a percentage of picks), Pompey's Top First Goalscorer, and the Points Average per game. Tap any award to see the players and matches behind it. Best Called Match lives in Season Records</p>
             <p style="margin-bottom:6px;">🚀 <strong>Top of the table?</strong> — if you're leading a League Award, or you're the biggest mover after a result, a banner appears at the top of Predictions</p>
             <p style="margin-bottom:6px;">🛡️ Club crests courtesy of <a href="https://football-logos.cc" target="_blank" rel="noopener" style="color:var(--link); font-weight:700;">football-logos.cc</a></p>
             <p style="margin-bottom:6px;">📢 <strong>Updates</strong> — anything new pops up automatically when you open the app; past ones live under Past Updates here in Profile, and Suggest a feature sits just under Get Notified</p>
@@ -933,6 +941,16 @@
   </nav>
 
   <!-- ============ MODALS: Onboarding ============ -->
+  <div id="modal-award" class="modal-overlay hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 style="margin:0;" id="award-modal-title">League Award</h2>
+        <button class="icon-btn modal-close" aria-label="Close" style="background:var(--grey-light); color:var(--navy-text);">✕</button>
+      </div>
+      <div class="modal-body award-pop" id="award-modal-body"></div>
+    </div>
+  </div>
+
   <div id="modal-onboarding" class="modal-overlay hidden">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -2175,17 +2193,62 @@ function renderAwardsPanel(players, predictions, resultByFixture, fixtures) {
   slot.innerHTML = `
     <div class="awards-panel">
       <div class="ap-title">League Awards</div>
-      ${exactMax ? `<div class="award-item"><span class="al">Most Exact Scores</span><span class="av">${topExact.filter(s => s.exact === exactMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
-      ${correctMax ? `<div class="award-item"><span class="al">Most Correct Results</span><span class="av">${topCorrect.filter(s => s.correctTotal === correctMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
-      ${scorerMax ? `<div class="award-item"><span class="al">Most Correct First Goalscorers</span><span class="av">${topScorer.filter(s => s.scorer === scorerMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
-      ${topPickedScorers.length ? `<div class="award-item"><span class="al">Most Predicted Scorers</span><span class="av">${topPickedScorers.map(([name, count]) => `${name} (${Math.round(count / totalScorerPicks * 100)}%)`).join(", ")}</span></div>` : ""}
-      ${topFirstGoalScorers.length ? `<div class="award-item"><span class="al">Pompey's Top First Goalscorer</span><span class="av">${topFirstGoalScorers.join(", ")} (${firstGoalMax})</span></div>` : ""}
+      ${exactMax ? `<div class="award-item" data-award="exact" role="button"><span class="al">Most Exact Scores</span><span class="av">${topExact.filter(s => s.exact === exactMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
+      ${correctMax ? `<div class="award-item" data-award="correct" role="button"><span class="al">Most Correct Results</span><span class="av">${topCorrect.filter(s => s.correctTotal === correctMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
+      ${scorerMax ? `<div class="award-item" data-award="scorer" role="button"><span class="al">Most Correct First Goalscorers</span><span class="av">${topScorer.filter(s => s.scorer === scorerMax).map(s => s.player.display_name).join(", ")}</span></div>` : ""}
+      ${topPickedScorers.length ? `<div class="award-item" data-award="picked" role="button"><span class="al">Most Predicted Scorers</span><span class="av">${topPickedScorers.map(([name, count]) => `${name} (${Math.round(count / totalScorerPicks * 100)}%)`).join(", ")}</span></div>` : ""}
+      ${topFirstGoalScorers.length ? `<div class="award-item" data-award="firstgoal" role="button"><span class="al">Pompey's Top First Goalscorer</span><span class="av">${topFirstGoalScorers.join(", ")} (${firstGoalMax})</span></div>` : ""}
       ${(() => {
         const totalScored = standings.reduce((sum, s) => sum + s.scoredCount, 0);
         const totalPts = standings.reduce((sum, s) => sum + s.total, 0);
         return totalScored > 0 ? `<div class="award-item"><span class="al">Points Average</span><span class="av">${(totalPts / totalScored).toFixed(2)} pts/game</span></div>` : "";
       })()}
     </div>`;
+
+  // Tap an award to see what is behind it.
+  const fixtureById = new Map(fixtures.map(f => [f.id, f]));
+  const dateOf = f => new Date(f.kickoff).toLocaleDateString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+  const matchText = f => `${escapeHtml(f.home_team)} v ${escapeHtml(f.away_team)}`;
+  const row = (left, right) => `<div class="ap-row"><span>${left}</span><span class="rt">${right}</span></div>`;
+  const matchesFor = (playerId, test) => predictions
+    .filter(p => p.player_id === playerId)
+    .map(p => ({ pred: p, result: resultByFixture.get(p.fixture_id), fixture: fixtureById.get(p.fixture_id) }))
+    .filter(m => m.result && m.fixture && m.pred.home_score != null && test(calcPoints(m.pred, m.result)))
+    .sort((a, b) => new Date(a.fixture.kickoff) - new Date(b.fixture.kickoff));
+  // top five by count (plus anyone tied with fifth), then each leader's matches
+  const ranking = (list, key) => {
+    const cut = list[Math.min(4, list.length - 1)][key];
+    const shown = list.filter(x => x[key] >= cut).slice(0, 10);
+    return `<h3>Top players</h3>` + shown.map(x => row(`${list.findIndex(y => y[key] === x[key]) + 1}. ${escapeHtml(x.player.display_name)}`, x[key])).join("");
+  };
+  const leaders = (list, key, test, line) => {
+    const best = list[0][key];
+    return list.filter(x => x[key] === best).slice(0, 5).map(x =>
+      `<h3>${escapeHtml(x.player.display_name)}</h3>` + matchesFor(x.player.id, test).map(line).join("")).join("");
+  };
+  const scoreLine = r => `${r.home_score}-${r.away_score}`;
+  const tally = (map, fmt) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10)
+    .map(([name, count]) => row(escapeHtml(name), fmt(count))).join("");
+
+  const views = {
+    exact: () => ["Most Exact Scores", ranking(topExact, "exact") + leaders(topExact, "exact", bd => bd.exact,
+      m => row(`${matchText(m.fixture)}<span class="sub">${dateOf(m.fixture)}</span>`, scoreLine(m.result)))],
+    correct: () => ["Most Correct Results", ranking(topCorrect, "correctTotal") + leaders(topCorrect, "correctTotal", bd => bd.exact || bd.correct,
+      m => row(`${matchText(m.fixture)}<span class="sub">${dateOf(m.fixture)} · picked ${scoreLine(m.pred)}</span>`, `${scoreLine(m.result)}${calcPoints(m.pred, m.result).exact ? " 🎯" : ""}`))
+      + `<p class="ap-note">🎯 marks an exact score, which also counts as a correct result.</p>`],
+    scorer: () => ["Most Correct First Goalscorers", ranking(topScorer, "scorer") + leaders(topScorer, "scorer", bd => bd.scorer,
+      m => row(`${matchText(m.fixture)}<span class="sub">${dateOf(m.fixture)}</span>`, escapeHtml(m.result.first_scorer || "No Pompey goalscorer")))],
+    picked: () => ["Most Predicted Scorers", `<h3>Picked most often</h3>` + tally(scorerPickCounts, c => `${c} (${Math.round(c / totalScorerPicks * 100)}%)`)
+      + `<p class="ap-note">Counts picks in matches that have a result. Share is out of all first scorer picks.</p>`],
+    firstgoal: () => ["Pompey's Top First Goalscorer", `<h3>First goals this season</h3>` + tally(firstGoalCounts, c => c)
+      + `<p class="ap-note">Only the first Pompey goal in each match is recorded. Own goals are not counted.</p>`]
+  };
+  slot.querySelectorAll("[data-award]").forEach(el => el.addEventListener("click", () => {
+    const [title, html] = views[el.dataset.award]();
+    document.getElementById("award-modal-title").textContent = title;
+    document.getElementById("award-modal-body").innerHTML = html;
+    openModal("modal-award");
+  }));
 }
 
 function resultScorerLabel(result) {
